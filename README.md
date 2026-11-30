@@ -82,7 +82,7 @@ BOOL on = [LocationKitClient currentState];
 
 | 文件 | 作用 |
 |---|---|
-| `Tweak.m` | tweak 服务端：Mach 鉴权 + 切换定位，注入 SpringBoard |
+| `LocationKit.m` | tweak 服务端：Mach 鉴权 + 切换定位，注入 SpringBoard |
 | `LocationKit.h` | 共享协议：消息结构、白名单宏、服务名派生 |
 | `LocationKit.plist` | substrate filter，注入 `com.apple.springboard` |
 | `LocationKitClient.h` / `.m` | 客户端库，供 app 集成调用 |
