@@ -10,7 +10,7 @@
 #import <stdlib.h>
 #import <unistd.h>
 
-#import "LocationKitClient.h"
+#import "LocationKit.h"
 
 #ifndef KIT_PACKAGE_ID
 #define KIT_PACKAGE_ID "com.ketty.locationkit"

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //
-// LocationKitClient.h —— 供越狱 app 调用的接口定义。
+// LocationKit.h —— 供越狱 app 调用的接口定义。
 //
 // 用法（app 侧不需要任何私有 API，也不需要 entitlement）：
 //   1. 用 notify_post() 发下面任一命令通知，插件会在 SpringBoard 里执行；
@@ -11,8 +11,8 @@
 //
 // 兼容 iOS 15+；已在 iOS 15.1 / 16.6 / 17.3.1（roothide / arm64e）实测。
 
-#ifndef LOCATIONKIT_CLIENT_H
-#define LOCATIONKIT_CLIENT_H
+#ifndef LOCATIONKIT_H
+#define LOCATIONKIT_H
 
 #include <notify.h>
 
@@ -30,7 +30,7 @@
 
  #import <notify.h>
  #import <CoreLocation/CoreLocation.h>
- #import "LocationKitClient.h"
+ #import "LocationKit.h"
 
  // 打开 / 关闭 / 取反
  notify_post(LK_NOTIFICATION_ENABLE);
@@ -49,4 +49,4 @@
  });
  */
 
-#endif /* LOCATIONKIT_CLIENT_H */
+#endif /* LOCATIONKIT_H */

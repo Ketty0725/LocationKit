@@ -28,18 +28,6 @@ CoreLocation 提供两个类方法：
 
 > 接口没有权限控制：`notify_post` 是全局广播，任何进程（含未越狱的 App Store app）都能触发切换。
 
-## 运行时行为
-
-- **串行执行**：所有命令走同一条串行队列，连续发多条依次执行，不会互相覆盖。
-- **短轮询确认**：调用私有 setter 后每 50ms 读一次状态，最多 6 次（300ms），一变就立即发 `stateChanged`。
-- **只在变化时回执**：状态真的变了才发 `stateChanged`；目标状态与当前相同、或设置失败时不发。
-- **API 存在性检查**：每次调用前用 `respondsToSelector:` 确认私有 setter 存在，未来 iOS 移除时安全退出。
-- **注册不误触发**：Darwin 通知注册时不会立刻回调（已实测确认），只在收到命令时触发。
-
-## 为什么用短轮询确认
-
-`setLocationServicesEnabled:` 内部向 locationd（`/usr/libexec/locationd`）发 XPC 请求并同步等待 reply，返回时状态基本已变，短轮询即可确认。曾尝试「监听 locationd 状态通知」做事件驱动确认，但反汇编证实 locationd 并不通过 Darwin 通知广播该变化（其 `notify_post` 仅用于车辆状态相关），真实回执走私有 XPC reply 且客户端侧无可 hook 的导出符号。故采用短轮询——简单、稳定。
-
 ## 构建 dylib
 
 本仓库提供的是 tweak 的 dylib 源码，通常不单独作为 deb 发布，而是集成到你自己的 app 里一起分发。编译产物是 `LocationKit.dylib` 与 `LocationKit.plist`（filter），两者需一起放入 `/Library/MobileSubstrate/DynamicLibraries/`。
@@ -49,7 +37,7 @@ CoreLocation 提供两个类方法：
 在越狱设备上用 Apelin 构建，通常把 dylib 作为 app 项目的第二个产品，与 app 打成同一个 deb：
 
 1. 用 tweak 模板创建项目（注入 `com.apple.springboard`），或在你已有的 app 项目里新增一个 dylib 产品。
-2. 把 `Tweak.m`、`LocationKitClient.h` 放入项目（例如 `Tweak/` 目录），`LocationKit.plist` 放项目根目录。
+2. 把 `Tweak.m`、`LocationKit.h` 放入项目（例如 `Tweak/` 目录），`LocationKit.plist` 放项目根目录。
 3. 在 `apelin-project.json` 里加一个 dylib 产品：
    ```json
    {
@@ -58,7 +46,7 @@ CoreLocation 提供两个类方法：
      "objcARC": true, "frameworks": ["Foundation", "CoreLocation"]
    }
    ```
-   app 产品的 `headerSearchPaths` 也加上 `Tweak`，并 `#import "LocationKitClient.h"` 使用。
+   app 产品的 `headerSearchPaths` 也加上 `Tweak`，并 `#import "LocationKit.h"` 使用。
 4. `package.layout` 里加：
    ```json
    { "path": "/Applications/YourApp.app", "product": "app" },
@@ -83,16 +71,16 @@ include $(THEOS_MAKE_PATH)/tweak.mk
 ```
 
 - `LocationKit_FILTERS = com.apple.springboard` 让 Theos 自动生成 filter plist；也可以用本仓库提供的 `LocationKit.plist`。
-- `Tweak.m` 通过 `#import "LocationKitClient.h"` 引用头文件，两者放同一目录即可。
+- `Tweak.m` 通过 `#import "LocationKit.h"` 引用头文件，两者放同一目录即可。
 - 编译出的 `LocationKit.dylib` 与 filter plist 一起放入你 app 的 deb 的 `/Library/MobileSubstrate/DynamicLibraries/` 即可。
 
 ## app 集成
 
-导入 `LocationKitClient.h`（已内置 `#include <notify.h>`）：
+导入 `LocationKit.h`（已内置 `#include <notify.h>`）：
 
 ```objc
 #import <CoreLocation/CoreLocation.h>
-#import "LocationKitClient.h"
+#import "LocationKit.h"
 
 // 发命令
 notify_post(LK_NOTIFICATION_ENABLE);
