@@ -34,7 +34,7 @@ LocationKit 通过 Mach IPC 提供身份可验证的调用：
 
 ## 白名单配置
 
-白名单 bundle id 通过编译宏 `LK_BOUND_BUNDLE_ID` 指定，默认值是 `com.yourcompany.yourapp`（见 `LocationKit.h`）。
+白名单 bundle id 通过编译宏 `LK_BOUND_BUNDLE_ID` 指定，默认值是 `com.yourcompany.yourapp`（见 `Service/LocationKit.h`）。
 
 Theos 里在 Makefile 指定：
 
@@ -46,7 +46,7 @@ Mach 服务名会自动由白名单 id 派生为 `<白名单id>.locationkit`，�
 
 ## 客户端集成
 
-把 `LocationKitClient.h` / `LocationKitClient.m` / `LocationKit.h` 三个文件加入你的 app 项目，然后：
+把 `Client/LocationKitClient.h` / `Client/LocationKitClient.m` / `Service/LocationKit.h` 三个文件加入你的 app 项目，然后：
 
 ```objc
 #import "LocationKitClient.h"
@@ -73,10 +73,10 @@ BOOL on = [LocationKitClient currentState];
 
 | 文件 | 作用 |
 |---|---|
-| `LocationKit.m` | 插件服务端：Mach 鉴权 + 切换定位，注入 SpringBoard |
-| `LocationKit.h` | 共享协议：消息结构、白名单宏、服务名派生 |
-| `LocationKit.plist` | substrate filter，注入 `com.apple.springboard` |
-| `LocationKitClient.h` / `.m` | 客户端库，供 app 集成调用 |
+| `Service/LocationKit.m` | 插件服务端：Mach 鉴权 + 切换定位，注入 SpringBoard |
+| `Service/LocationKit.h` | 共享协议：消息结构、白名单宏、服务名派生 |
+| `Service/LocationKit.plist` | substrate filter，注入 `com.apple.springboard` |
+| `Client/LocationKitClient.h` / `.m` | 客户端库，供 app 集成调用 |
 
 ## 日志
 
