@@ -27,7 +27,7 @@ static os_log_t TweakLog(void) {
     static os_log_t log;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        log = os_log_create("com.ketty.locationkit", "tweak");
+        log = os_log_create(LK_BOUND_BUNDLE_ID, "tweak");
     });
     return log;
 }

@@ -35,7 +35,7 @@ LocationKit 不采用 Darwin 通知（通知是匿名的，接收方拿不到发
 
 ## 白名单配置
 
-白名单 bundle id 通过编译宏 `LK_BOUND_BUNDLE_ID` 指定，默认值是 `com.ketty.locationkit.test`（见 `LocationKit.h`）。
+白名单 bundle id 通过编译宏 `LK_BOUND_BUNDLE_ID` 指定，默认值是 `com.yourcompany.yourapp`（见 `LocationKit.h`）。
 
 Theos 里在 Makefile 指定：
 
@@ -81,7 +81,7 @@ BOOL on = [LocationKitClient currentState];
 
 ## 日志
 
-全部日志走 `os_log`，subsystem 为 `com.ketty.locationkit`，分类 `tweak`。
+全部日志走 `os_log`，subsystem 为白名单 bundle id（即 `LK_BOUND_BUNDLE_ID`），分类 `tweak`。
 
 | 日志 | 含义 |
 |---|---|

@@ -3,10 +3,10 @@
 
 #include <mach/mach.h>
 
-// 白名单 bundle id：默认绑定测试 app，可在 apelin-project.json 的
-// configurations.<X>.defines 里用 LK_BOUND_BUNDLE_ID 覆盖。
+// 白名单 bundle id：默认绑定示例 app，可在 Makefile 里用
+// -DLK_BOUND_BUNDLE_ID=\"com.yourcompany.yourapp\" 覆盖。
 #ifndef LK_BOUND_BUNDLE_ID
-#define LK_BOUND_BUNDLE_ID "com.ketty.locationkit.test"
+#define LK_BOUND_BUNDLE_ID "com.yourcompany.yourapp"
 #endif
 
 // Mach 服务名由白名单 bundle id 派生：<白名单id>.locationkit。
