@@ -29,25 +29,25 @@ LocationKit 不采用 Darwin 通知（通知是匿名的，接收方拿不到发
 1. tweak 注入 SpringBoard 后注册一个 Mach 服务端口；
 2. 绑定的 app 通过 `LocationKitClient` 发 Mach 消息调用；
 3. tweak 从消息附带的 audit token 提取 pid → 可执行文件路径 → `.app/Info.plist` 的 `CFBundleIdentifier`；
-4. 与白名单 `LKS_BOUND_BUNDLE_ID` 比对，匹配才执行切换，否则拒绝。
+4. 与白名单 `LK_BOUND_BUNDLE_ID` 比对，匹配才执行切换，否则拒绝。
 
 因此每个开发者编译时只需指定**一个**白名单 bundle id，即可做到「自己的 tweak 只认自己的 app」，不同开发者的 tweak 互不串扰。
 
 ## 白名单配置
 
-白名单 bundle id 通过编译宏 `LKS_BOUND_BUNDLE_ID` 指定，默认值是 `com.ketty.locationkit.test`（见 `LocationKit.h`）。
+白名单 bundle id 通过编译宏 `LK_BOUND_BUNDLE_ID` 指定，默认值是 `com.ketty.locationkit.test`（见 `LocationKit.h`）。
 
 Theos 里在 Makefile 指定：
 
 ```make
-LocationKit_CFLAGS = -DLKS_BOUND_BUNDLE_ID=\"com.yourcompany.yourapp\"
+LocationKit_CFLAGS = -DLK_BOUND_BUNDLE_ID=\"com.yourcompany.yourapp\"
 ```
 
 Apelin 里在 `apelin-project.json` 的 `configurations.<Debug|Release>.defines` 指定：
 
 ```json
 "defines": {
-  "LKS_BOUND_BUNDLE_ID": "\"com.yourcompany.yourapp\""
+  "LK_BOUND_BUNDLE_ID": "\"com.yourcompany.yourapp\""
 }
 ```
 

@@ -16,7 +16,7 @@ static NSString * const LKErrorDomain = @"LocationKitClient";
 // 内部把一次 Mach 往返包成同步函数，成功返回 YES 并把结果写回 reply。
 static BOOL LKSendCommandSync(int command, int *outOk, int *outState, NSError **error) {
     mach_port_t port;
-    kern_return_t kr = bootstrap_look_up(bootstrap_port, LKS_MACH_SERVICE_NAME, &port);
+    kern_return_t kr = bootstrap_look_up(bootstrap_port, LK_MACH_SERVICE_NAME, &port);
     if (kr != KERN_SUCCESS) {
         if (error) {
             *error = [NSError errorWithDomain:LKErrorDomain code:kr
@@ -26,7 +26,7 @@ static BOOL LKSendCommandSync(int command, int *outOk, int *outState, NSError **
         return NO;
     }
 
-    LKSRequest req;
+    LKRequest req;
     memset(&req, 0, sizeof(req));
     req.header.msgh_bits = MACH_MSGH_BITS(MACH_MSG_TYPE_COPY_SEND, MACH_MSG_TYPE_MAKE_SEND_ONCE);
     req.header.msgh_remote_port = port;
@@ -51,7 +51,7 @@ static BOOL LKSendCommandSync(int command, int *outOk, int *outState, NSError **
     // 大缓冲接收：内核会附加 trailer，40 字节不够会 MACH_RCV_TOO_LARGE。
     uint8_t buf[512];
     memset(buf, 0, sizeof(buf));
-    LKSReply *reply = (LKSReply *)buf;
+    LKReply *reply = (LKReply *)buf;
     kr = mach_msg(&reply->header, MACH_RCV_MSG, 0, sizeof(buf),
                   req.header.msgh_local_port,
                   (mach_msg_timeout_t)(kLKTimeout * 1000.0),
@@ -94,16 +94,16 @@ static BOOL LKSendCommandSync(int command, int *outOk, int *outState, NSError **
 }
 
 - (void)setEnabled:(BOOL)enabled completion:(LocationKitCompletion)completion {
-    int command = enabled ? LKS_CMD_ENABLE : LKS_CMD_DISABLE;
+    int command = enabled ? LK_CMD_ENABLE : LK_CMD_DISABLE;
     [self sendCommand:command completion:completion];
 }
 
 - (void)toggleWithCompletion:(LocationKitCompletion)completion {
-    [self sendCommand:LKS_CMD_TOGGLE completion:completion];
+    [self sendCommand:LK_CMD_TOGGLE completion:completion];
 }
 
 - (BOOL)setEnabledSync:(BOOL)enabled error:(NSError * _Nullable * _Nullable)error {
-    int command = enabled ? LKS_CMD_ENABLE : LKS_CMD_DISABLE;
+    int command = enabled ? LK_CMD_ENABLE : LK_CMD_DISABLE;
     int ok = 0, state = 0;
     if (!LKSendCommandSync(command, &ok, &state, error)) return NO;
     if (!ok) {
@@ -118,7 +118,7 @@ static BOOL LKSendCommandSync(int command, int *outOk, int *outState, NSError **
 
 - (BOOL)toggleSyncWithError:(NSError * _Nullable * _Nullable)error {
     int ok = 0, state = 0;
-    if (!LKSendCommandSync(LKS_CMD_TOGGLE, &ok, &state, error)) return NO;
+    if (!LKSendCommandSync(LK_CMD_TOGGLE, &ok, &state, error)) return NO;
     if (!ok) {
         if (error) {
             *error = [NSError errorWithDomain:LKErrorDomain code:-1

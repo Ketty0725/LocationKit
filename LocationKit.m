@@ -17,8 +17,8 @@
 #define APELIN_BUILD_ID "dev-build"
 #endif
 
-#define LKS_POLL_INTERVAL_US 50000
-#define LKS_POLL_MAX_TRIES   6
+#define LK_POLL_INTERVAL_US 50000
+#define LK_POLL_MAX_TRIES   6
 
 #ifndef PROC_PIDPATHINFO_MAXSIZE
 #define PROC_PIDPATHINFO_MAXSIZE 4096
@@ -36,12 +36,12 @@ static os_log_t TweakLog(void) {
     return log;
 }
 
-@interface CLLocationManager (LKSPrivate)
+@interface CLLocationManager (LKPrivate)
 + (BOOL)locationServicesEnabled;
 + (void)setLocationServicesEnabled:(BOOL)enabled;
 @end
 
-static BOOL LKSPrivateAPIAvailable(void) {
+static BOOL LKPrivateAPIAvailable(void) {
     Class manager = objc_getClass("CLLocationManager");
     if (manager == Nil) return NO;
     return [manager respondsToSelector:@selector(setLocationServicesEnabled:)];
@@ -49,7 +49,7 @@ static BOOL LKSPrivateAPIAvailable(void) {
 
 // 从 audit token 解析出调用方 bundle id。
 // 返回 malloc 的 C 字符串，调用方 free；失败返回 NULL。
-static char *LKSBundleIDFromAuditToken(audit_token_t token) {
+static char *LKBundleIDFromAuditToken(audit_token_t token) {
     pid_t pid = (pid_t)token.val[5];
     if (pid <= 0) return NULL;
 
@@ -78,20 +78,20 @@ static char *LKSBundleIDFromAuditToken(audit_token_t token) {
     return strdup([bid UTF8String]);
 }
 
-static BOOL LKSApply(BOOL target) {
-    if (!LKSPrivateAPIAvailable()) return NO;
+static BOOL LKApply(BOOL target) {
+    if (!LKPrivateAPIAvailable()) return NO;
     BOOL before = [CLLocationManager locationServicesEnabled];
     if (before == target) return YES;
     [CLLocationManager setLocationServicesEnabled:target];
-    for (int i = 0; i < LKS_POLL_MAX_TRIES; i++) {
-        usleep(LKS_POLL_INTERVAL_US);
+    for (int i = 0; i < LK_POLL_MAX_TRIES; i++) {
+        usleep(LK_POLL_INTERVAL_US);
         if ([CLLocationManager locationServicesEnabled] == target) return YES;
     }
     return ([CLLocationManager locationServicesEnabled] == target);
 }
 
 // Mach 接收循环，跑在独立线程。
-static void *LKSMachLoop(void *arg) {
+static void *LKMachLoop(void *arg) {
     mach_port_t serverPort = (mach_port_t)(intptr_t)arg;
     for (;;) {
         struct {
@@ -111,10 +111,10 @@ static void *LKSMachLoop(void *arg) {
         }
 
         // 校验消息体大小：请求应是 mach_msg_header_t + 两个 int。
-        if (req.header.msgh_size != sizeof(LKSRequest)) {
+        if (req.header.msgh_size != sizeof(LKRequest)) {
             os_log_error(TweakLog(), "bad request size: %u (expected %zu)",
-                         req.header.msgh_size, sizeof(LKSRequest));
-            LKSReply bad;
+                         req.header.msgh_size, sizeof(LKRequest));
+            LKReply bad;
             memset(&bad, 0, sizeof(bad));
             bad.header.msgh_bits = MACH_MSGH_BITS(MACH_MSG_TYPE_MOVE_SEND_ONCE, 0);
             bad.header.msgh_remote_port = req.header.msgh_remote_port;
@@ -134,12 +134,12 @@ static void *LKSMachLoop(void *arg) {
         }
 
         // 校验命令合法性。
-        BOOL validCommand = (req.command == LKS_CMD_ENABLE ||
-                             req.command == LKS_CMD_DISABLE ||
-                             req.command == LKS_CMD_TOGGLE);
+        BOOL validCommand = (req.command == LK_CMD_ENABLE ||
+                             req.command == LK_CMD_DISABLE ||
+                             req.command == LK_CMD_TOGGLE);
         if (!validCommand) {
             os_log_error(TweakLog(), "bad command: %d", req.command);
-            LKSReply bad;
+            LKReply bad;
             memset(&bad, 0, sizeof(bad));
             bad.header.msgh_bits = MACH_MSGH_BITS(MACH_MSG_TYPE_MOVE_SEND_ONCE, 0);
             bad.header.msgh_remote_port = req.header.msgh_remote_port;
@@ -158,9 +158,9 @@ static void *LKSMachLoop(void *arg) {
             continue;
         }
 
-        char *bid = LKSBundleIDFromAuditToken(req.trailer.msgh_audit);
+        char *bid = LKBundleIDFromAuditToken(req.trailer.msgh_audit);
         BOOL authorized = NO;
-        if (bid && strcmp(bid, LKS_BOUND_BUNDLE_ID) == 0) {
+        if (bid && strcmp(bid, LK_BOUND_BUNDLE_ID) == 0) {
             authorized = YES;
         }
         os_log(TweakLog(), "mach request cmd=%d seq=%d pid=%d bundle=%{public}s authorized=%d",
@@ -172,16 +172,16 @@ static void *LKSMachLoop(void *arg) {
         int enabled = [CLLocationManager locationServicesEnabled];
         if (authorized) {
             BOOL target;
-            if (req.command == LKS_CMD_ENABLE) target = YES;
-            else if (req.command == LKS_CMD_DISABLE) target = NO;
+            if (req.command == LK_CMD_ENABLE) target = YES;
+            else if (req.command == LK_CMD_DISABLE) target = NO;
             else target = !enabled;
-            if (LKSApply(target)) {
+            if (LKApply(target)) {
                 ok = 1;
                 enabled = [CLLocationManager locationServicesEnabled];
             }
         }
 
-        LKSReply reply;
+        LKReply reply;
         memset(&reply, 0, sizeof(reply));
         reply.header.msgh_bits = MACH_MSGH_BITS(MACH_MSG_TYPE_MOVE_SEND_ONCE, 0);
         reply.header.msgh_remote_port = req.header.msgh_remote_port;
@@ -201,10 +201,10 @@ static void *LKSMachLoop(void *arg) {
     return NULL;
 }
 
-__attribute__((constructor)) static void LKSInitialize(void) {
+__attribute__((constructor)) static void LKInitialize(void) {
     @autoreleasepool {
         os_log(TweakLog(), "ApelinLoaded %{public}s in %{public}s", APELIN_BUILD_ID, getprogname());
-        if (!LKSPrivateAPIAvailable()) {
+        if (!LKPrivateAPIAvailable()) {
             os_log_error(TweakLog(), "LocationKit: private API not available");
             return;
         }
@@ -221,17 +221,17 @@ __attribute__((constructor)) static void LKSInitialize(void) {
             return;
         }
 
-        kr = bootstrap_register(bootstrap_port, LKS_MACH_SERVICE_NAME, port);
+        kr = bootstrap_register(bootstrap_port, LK_MACH_SERVICE_NAME, port);
         if (kr != KERN_SUCCESS) {
             os_log_error(TweakLog(), "bootstrap_register fail %d (%{public}s)", kr, mach_error_string(kr));
             mach_port_deallocate(task, port);
             mach_port_destruct(task, port, 0, MACH_PORT_TYPE_RECEIVE);
             return;
         }
-        os_log(TweakLog(), "Mach service registered: %{public}s", LKS_MACH_SERVICE_NAME);
+        os_log(TweakLog(), "Mach service registered: %{public}s", LK_MACH_SERVICE_NAME);
 
         pthread_t th;
-        pthread_create(&th, NULL, LKSMachLoop, (void *)(intptr_t)port);
+        pthread_create(&th, NULL, LKMachLoop, (void *)(intptr_t)port);
         pthread_detach(th);
     }
 }
