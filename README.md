@@ -60,35 +60,27 @@ dist/
 └── LocationKit.plist
 ```
 
-把这两个文件放入你自己 app 的 deb 里即可（见下方目录结构）。
-
 ### 与自己的 app 合并打包（app + dylib 目录结构）
-
-把上面 `dist/` 产出的 dylib 和 plist，放进你自己 app 的 deb，最终目录结构如下：
 
 ```
 你的包.deb
 ├── DEBIAN/
 │   └── control
 ├── Applications/
-│   └── YourApp.app/       ← 你自己的 app
-│       ├── YourApp（可执行文件）
+│   └── YourApp.app/
+│       ├── YourApp
 │       ├── Info.plist
 │       └── ...
 └── Library/
     └── MobileSubstrate/
         └── DynamicLibraries/
-            ├── LocationKit.dylib      ← 插件本体
-            └── LocationKit.plist      ← filter
+            ├── LocationKit.dylib
+            └── LocationKit.plist
 ```
-
-- **dylib + plist** 作为独立文件放进 deb 的 `DynamicLibraries/`，运行时由 substrate 加载；
-- **客户端库**（`Client/LocationKitClient.h` / `.m`）编译进你的 app 二进制，不单独部署；
-- **共享头 `Service/LocationKit.h`** 两端编译时都用，不部署到设备。
 
 ## 客户端集成
 
-把 `Client/LocationKitClient.h` / `Client/LocationKitClient.m` / `Service/LocationKit.h` 三个文件加入你的 app 项目，然后：
+把 `Client/LocationKitClient.h` / `Client/LocationKitClient.m` / `Service/LocationKit.h` 三个文件加入项目，然后：
 
 ```objc
 #import "LocationKitClient.h"
