@@ -112,11 +112,6 @@ notify_register_dispatch(LK_NOTIFICATION_STATE_CHANGED, &token,
 | `set … failed` | 300ms 内状态未改变 |
 | `already on/off` | 目标状态与当前相同，未做任何事 |
 
-## 排查
-
-- **点了没反应**：确认 dylib 与 plist 装在同一目录、plist Filter 为 `com.apple.springboard`、已 respring、`mobilesubstrate` 已装。
-- **状态不变**：普通进程直接调私有 setter 无效，必须由注入 SpringBoard 的插件执行。
-
 ## 许可
 
 MIT
