@@ -40,6 +40,52 @@ CoreLocation 提供两个类方法：
 
 `setLocationServicesEnabled:` 内部向 locationd（`/usr/libexec/locationd`）发 XPC 请求并同步等待 reply，返回时状态基本已变，短轮询即可确认。曾尝试「监听 locationd 状态通知」做事件驱动确认，但反汇编证实 locationd 并不通过 Darwin 通知广播该变化（其 `notify_post` 仅用于车辆状态相关），真实回执走私有 XPC reply 且客户端侧无可 hook 的导出符号。故采用短轮询——简单、稳定。
 
+## 构建 dylib
+
+本仓库提供的是 tweak 的 dylib 源码，通常不单独作为 deb 发布，而是集成到你自己的 app 里一起分发。编译产物是 `LocationKit.dylib` 与 `LocationKit.plist`（filter），两者需一起放入 `/Library/MobileSubstrate/DynamicLibraries/`。
+
+### 方式一：Apelin（设备上直接构建，推荐）
+
+在越狱设备上用 Apelin 构建，通常把 dylib 作为 app 项目的第二个产品，与 app 打成同一个 deb：
+
+1. 用 tweak 模板创建项目（注入 `com.apple.springboard`），或在你已有的 app 项目里新增一个 dylib 产品。
+2. 把 `Tweak.m`、`LocationKitClient.h` 放入项目（例如 `Tweak/` 目录），`LocationKit.plist` 放项目根目录。
+3. 在 `apelin-project.json` 里加一个 dylib 产品：
+   ```json
+   {
+     "id": "tweak", "type": "dylib", "name": "LocationKit",
+     "sources": ["Tweak/*.m"], "headerSearchPaths": ["Tweak"],
+     "objcARC": true, "frameworks": ["Foundation", "CoreLocation"]
+   }
+   ```
+   app 产品的 `headerSearchPaths` 也加上 `Tweak`，并 `#import "LocationKitClient.h"` 使用。
+4. `package.layout` 里加：
+   ```json
+   { "path": "/Applications/YourApp.app", "product": "app" },
+   { "path": "/Library/MobileSubstrate/DynamicLibraries/LocationKit.dylib", "product": "tweak" },
+   { "path": "/Library/MobileSubstrate/DynamicLibraries/LocationKit.plist", "file": "LocationKit.plist" }
+   ```
+   `package.depends` 加 `mobilesubstrate`。
+5. 构建即得到一个同时装 app 与 LocationKit 的 deb，用户只装一次。
+
+### 方式二：Theos
+
+```make
+TWEAK_NAME = LocationKit
+LocationKit_FILES = Tweak.m
+LocationKit_FRAMEWORKS = Foundation CoreLocation
+LocationKit_CFLAGS = -fobjc-arc
+LocationKit_FILTERS = com.apple.springboard
+ARCHS = arm64 arm64e
+IPHONEOS_DEPLOYMENT_TARGET = 15.0
+include $(THEOS)/makefiles/common.mk
+include $(THEOS_MAKE_PATH)/tweak.mk
+```
+
+- `LocationKit_FILTERS = com.apple.springboard` 让 Theos 自动生成 filter plist；也可以用本仓库提供的 `LocationKit.plist`。
+- `Tweak.m` 通过 `#import "LocationKitClient.h"` 引用头文件，两者放同一目录即可。
+- 编译出的 `LocationKit.dylib` 与 filter plist 一起放入你 app 的 deb 的 `/Library/MobileSubstrate/DynamicLibraries/` 即可。
+
 ## app 集成
 
 导入 `LocationKitClient.h`（已内置 `#include <notify.h>`）：
