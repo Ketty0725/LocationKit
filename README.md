@@ -40,28 +40,6 @@ Mach 服务名会自动由白名单 id 派生为 `<白名单id>.locationkit`，�
 
 ## 构建 dylib（build.sh）
 
-本仓库源码分为两部分：`Service/` 下是**插件本体**（构建成 dylib），`Client/` 下是**客户端库**（放进你自己的 app 项目集成）。
-
-### 哪些文件构建成 dylib
-
-`Service/` 目录下的两个文件构成插件本体（filter plist 由 `build.sh` 生成）：
-
-| 文件 | 作用 |
-|---|---|
-| `Service/LocationKit.m` | 插件服务端实现（Mach 鉴权 + 切换定位）|
-| `Service/LocationKit.h` | 共享协议头（消息结构、白名单宏、服务名派生）|
-
-### 哪些文件放进自己的项目
-
-`Client/` 目录下的两个文件是给 app 用的客户端库，放进你自己的 app 项目里集成：
-
-| 文件 | 作用 |
-|---|---|
-| `Client/LocationKitClient.h` | 客户端库头文件 |
-| `Client/LocationKitClient.m` | 客户端库实现 |
-
-此外 `Service/LocationKit.h` 是两端共用的协议头，编译客户端时也需要它（用于消息结构和服务名）。
-
 ### 构建步骤
 
 用仓库自带的 `build.sh` 脚本直接编译出 dylib，白名单 bundle id 作为参数传入：
@@ -70,16 +48,9 @@ Mach 服务名会自动由白名单 id 派生为 `<白名单id>.locationkit`，�
 ./build.sh com.yourcompany.yourapp
 ```
 
-脚本会：
-
-1. 编译 `Service/LocationKit.m` → `LocationKit.dylib`（默认 arm64e，部署目标 iOS 15.0）；
-2. 把白名单 `com.yourcompany.yourapp` 通过 `-DLK_BOUND_BUNDLE_ID` 写进 dylib；
-3. 用 `ldid` 签名；
-4. 把 `LocationKit.dylib` 和生成的 `LocationKit.plist` 输出到 `dist/` 目录。
-
 可选参数：
 
-- 架构：`./build.sh com.yourcompany.yourapp arm64`（默认 `arm64e`，iPhone 8/X 等 A11 及更早设备用 `arm64`）。
+- 架构：`./build.sh com.yourcompany.yourapp arm64`（默认 `arm64e`）。
 
 产物在 `dist/` 目录：
 
