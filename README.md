@@ -43,14 +43,6 @@ Theos 里在 Makefile 指定：
 LocationKit_CFLAGS = -DLK_BOUND_BUNDLE_ID=\"com.yourcompany.yourapp\"
 ```
 
-Apelin 里在 `apelin-project.json` 的 `configurations.<Debug|Release>.defines` 指定：
-
-```json
-"defines": {
-  "LK_BOUND_BUNDLE_ID": "\"com.yourcompany.yourapp\""
-}
-```
-
 Mach 服务名会自动由白名单 id 派生为 `<白名单id>.locationkit`，不同开发者绑定不同 app 时服务名不同，同设备装多个也不冲突。
 
 ## 客户端集成
@@ -93,7 +85,7 @@ BOOL on = [LocationKitClient currentState];
 
 | 日志 | 含义 |
 |---|---|
-| `ApelinLoaded <build> in <process>` | 插件已加载 |
+| `LocationKit loaded in <process>` | 插件已加载 |
 | `Mach service registered: <name>` | Mach 服务注册成功 |
 | `mach request ... authorized=1/0` | 收到请求及鉴权结果 |
 | `LocationKit already on/off` | 目标状态与当前相同 |

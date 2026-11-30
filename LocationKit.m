@@ -13,10 +13,6 @@
 
 #import "LocationKit.h"
 
-#ifndef APELIN_BUILD_ID
-#define APELIN_BUILD_ID "dev-build"
-#endif
-
 #define LK_POLL_INTERVAL_US 50000
 #define LK_POLL_MAX_TRIES   6
 
@@ -203,7 +199,7 @@ static void *LKMachLoop(void *arg) {
 
 __attribute__((constructor)) static void LKInitialize(void) {
     @autoreleasepool {
-        os_log(TweakLog(), "ApelinLoaded %{public}s in %{public}s", APELIN_BUILD_ID, getprogname());
+        os_log(TweakLog(), "LocationKit loaded in %{public}s", getprogname());
         if (!LKPrivateAPIAvailable()) {
             os_log_error(TweakLog(), "LocationKit: private API not available");
             return;
