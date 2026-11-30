@@ -35,6 +35,20 @@ xcrun --sdk iphoneos clang \
 echo "签名 LocationKit.dylib"
 ldid -S "$OUT_DIR/LocationKit.dylib"
 
-cp Service/LocationKit.plist "$OUT_DIR/"
+cat > "$OUT_DIR/LocationKit.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Filter</key>
+	<dict>
+		<key>Bundles</key>
+		<array>
+			<string>com.apple.springboard</string>
+		</array>
+	</dict>
+</dict>
+</plist>
+EOF
 
 echo "完成：$OUT_DIR/LocationKit.dylib 与 $OUT_DIR/LocationKit.plist"

@@ -44,13 +44,12 @@ Mach 服务名会自动由白名单 id 派生为 `<白名单id>.locationkit`，�
 
 ### 哪些文件构建成 dylib
 
-`Service/` 目录下的三个文件构成插件本体：
+`Service/` 目录下的两个文件构成插件本体（filter plist 由 `build.sh` 生成）：
 
 | 文件 | 作用 |
 |---|---|
 | `Service/LocationKit.m` | 插件服务端实现（Mach 鉴权 + 切换定位）|
 | `Service/LocationKit.h` | 共享协议头（消息结构、白名单宏、服务名派生）|
-| `Service/LocationKit.plist` | substrate filter，注入 `com.apple.springboard` |
 
 ### 哪些文件放进自己的项目
 
@@ -76,7 +75,7 @@ Mach 服务名会自动由白名单 id 派生为 `<白名单id>.locationkit`，�
 1. 编译 `Service/LocationKit.m` → `LocationKit.dylib`（默认 arm64e，部署目标 iOS 15.0）；
 2. 把白名单 `com.yourcompany.yourapp` 通过 `-DLK_BOUND_BUNDLE_ID` 写进 dylib；
 3. 用 `ldid` 签名；
-4. 把 `LocationKit.dylib` 和 `Service/LocationKit.plist` 输出到 `dist/` 目录。
+4. 把 `LocationKit.dylib` 和生成的 `LocationKit.plist` 输出到 `dist/` 目录。
 
 可选参数：
 
@@ -147,9 +146,8 @@ BOOL on = [LocationKitClient currentState];
 |---|---|
 | `Service/LocationKit.m` | 插件服务端：Mach 鉴权 + 切换定位，注入 SpringBoard |
 | `Service/LocationKit.h` | 共享协议：消息结构、白名单宏、服务名派生 |
-| `Service/LocationKit.plist` | substrate filter，注入 `com.apple.springboard` |
 | `Client/LocationKitClient.h` / `.m` | 客户端库，供 app 集成调用 |
-| `build.sh` | 构建脚本：编译 dylib、注入白名单、签名 |
+| `build.sh` | 构建脚本：编译 dylib、注入白名单、签名，并生成 filter plist |
 
 ## 日志
 
