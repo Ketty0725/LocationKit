@@ -1,12 +1,12 @@
 # LocationKit
 
-注入 SpringBoard 的系统「定位服务」总开关 tweak，带白名单鉴权。通过 Mach IPC 供绑定的 app 调用，只有白名单内的 app 才能切换系统定位开关。
+注入 SpringBoard 的系统「定位服务」总开关插件，带白名单鉴权。通过 Mach IPC 供绑定的 app 调用，只有绑定的 app 才能切换系统定位开关。
 
 - 兼容：iOS 15 及以上（已在 iOS 15.1 / 16.6 / 17.3.1，roothide / arm64e 实测）
 - 形态：`LocationKit.dylib` + filter plist，注入 `com.apple.springboard`
-- 通信：Mach IPC（非 Darwin 通知）
+- 通信：Mach IPC
 - 鉴权：audit token → bundle id 白名单
-- 依赖：`mobilesubstrate`（或等价的 tweak 注入器）
+- 依赖：`mobilesubstrate`
 
 ## 原理
 
@@ -17,21 +17,20 @@ CoreLocation 提供两个类方法：
 + (void)setLocationServicesEnabled:(BOOL)enabled;   // 私有 API：写状态
 ```
 
-只有自带 entitlement `com.apple.locationd.authorizeapplications` 的进程调用 setter 才会生效（SpringBoard 自带该权限），因此本 dylib 必须注入 SpringBoard。普通 app 直接调用 setter 不会改变状态。
+只有自带 entitlement `com.apple.locationd.authorizeapplications` 的进程调用 setter 才会生效（SpringBoard 自带该权限），因此插件必须注入 SpringBoard。普通 app 直接调用 setter 不会改变状态。
 
 > **注意：LocationKit 必须构建成独立的 dylib 并注入 SpringBoard 才能生效。**
-> 不要只把 `LocationKitClient.h/.m` 放进自己的 app 里直接调用——普通 app 进程没有 `com.apple.locationd.authorizeapplications` entitlement，直接调用 setter 时状态不会改变。
 
 ## 鉴权机制
 
-LocationKit 不采用 Darwin 通知（通知是匿名的，接收方拿不到发送者身份），而是通过 Mach IPC 提供身份可验证的调用：
+LocationKit 通过 Mach IPC 提供身份可验证的调用：
 
-1. tweak 注入 SpringBoard 后注册一个 Mach 服务端口；
+1. 插件注入 SpringBoard 后注册一个 Mach 服务端口；
 2. 绑定的 app 通过 `LocationKitClient` 发 Mach 消息调用；
-3. tweak 从消息附带的 audit token 提取 pid → 可执行文件路径 → `.app/Info.plist` 的 `CFBundleIdentifier`；
+3. 插件从消息附带的 audit token 提取 pid → 可执行文件路径 → `.app/Info.plist` 的 `CFBundleIdentifier`；
 4. 与白名单 `LK_BOUND_BUNDLE_ID` 比对，匹配才执行切换，否则拒绝。
 
-因此每个开发者编译时只需指定**一个**白名单 bundle id，即可做到「自己的 tweak 只认自己的 app」，不同开发者的 tweak 互不串扰。
+因此编译时只需指定**一个**白名单 bundle id，即可做到「自己的插件只认自己的 app」，不同开发者的插件互不串扰。
 
 ## 白名单配置
 
@@ -43,7 +42,7 @@ Theos 里在 Makefile 指定：
 LocationKit_CFLAGS = -DLK_BOUND_BUNDLE_ID=\"com.yourcompany.yourapp\"
 ```
 
-Mach 服务名会自动由白名单 id 派生为 `<白名单id>.locationkit`，不同开发者绑定不同 app 时服务名不同，同设备装多个也不冲突。
+Mach 服务名会自动由白名单 id 派生为 `<白名单id>.locationkit`，绑定不同 app 时服务名不同，同设备装多个也不冲突。
 
 ## 客户端集成
 
@@ -74,7 +73,7 @@ BOOL on = [LocationKitClient currentState];
 
 | 文件 | 作用 |
 |---|---|
-| `LocationKit.m` | tweak 服务端：Mach 鉴权 + 切换定位，注入 SpringBoard |
+| `LocationKit.m` | 插件服务端：Mach 鉴权 + 切换定位，注入 SpringBoard |
 | `LocationKit.h` | 共享协议：消息结构、白名单宏、服务名派生 |
 | `LocationKit.plist` | substrate filter，注入 `com.apple.springboard` |
 | `LocationKitClient.h` / `.m` | 客户端库，供 app 集成调用 |
