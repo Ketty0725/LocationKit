@@ -34,17 +34,11 @@ LocationKit 通过 Mach IPC 提供身份可验证的调用：
 
 ## 白名单配置
 
-白名单 bundle id 通过编译宏 `LK_BOUND_BUNDLE_ID` 指定，默认值是 `com.yourcompany.yourapp`（见 `Service/LocationKit.h`）。
-
-在 Makefile 里指定（见下方构建章节）：
-
-```make
-LocationKit_CFLAGS = -fobjc-arc -I Service -DLK_BOUND_BUNDLE_ID=\"com.yourcompany.yourapp\"
-```
+白名单 bundle id 通过编译宏 `LK_BOUND_BUNDLE_ID` 指定，默认值是 `com.yourcompany.yourapp`（见 `Service/LocationKit.h`）。构建时由 `build.sh` 脚本传入（见下方构建章节）。
 
 Mach 服务名会自动由白名单 id 派生为 `<白名单id>.locationkit`，绑定不同 app 时服务名不同，同设备装多个也不冲突。
 
-## 构建（Theos）
+## 构建 dylib（build.sh）
 
 本仓库源码分为两部分：`Service/` 下是**插件本体**（构建成 dylib），`Client/` 下是**客户端库**（放进你自己的 app 项目集成）。
 
@@ -60,74 +54,52 @@ Mach 服务名会自动由白名单 id 派生为 `<白名单id>.locationkit`，�
 
 ### 哪些文件放进自己的项目
 
-`Client/` 目录下的三个文件是给 app 用的客户端库，放进你自己的 app 项目里集成：
+`Client/` 目录下的两个文件是给 app 用的客户端库，放进你自己的 app 项目里集成：
 
 | 文件 | 作用 |
 |---|---|
 | `Client/LocationKitClient.h` | 客户端库头文件 |
 | `Client/LocationKitClient.m` | 客户端库实现 |
-| `Service/LocationKit.h` | 共享协议头（客户端也需要，用于消息结构和服务名）|
+
+此外 `Service/LocationKit.h` 是两端共用的协议头，编译客户端时也需要它（用于消息结构和服务名）。
 
 ### 构建步骤
 
-1. 把 `Service/LocationKit.m`、`Service/LocationKit.h`、`Service/LocationKit.plist` 放进你的 Theos tweak 项目（例如放在项目根的 `Service/` 目录下，保持原目录结构）。
-
-2. 编写 `Makefile`：
-
-```make
-TARGET := iphone:clang:latest:15.0
-ARCHS = arm64 arm64e
-
-INSTALL_TARGET_PROCESSES = SpringBoard
-
-include $(THEOS)/makefiles/common.mk
-
-TWEAK_NAME = LocationKit
-
-LocationKit_FILES = Service/LocationKit.m
-LocationKit_FRAMEWORKS = Foundation CoreLocation
-LocationKit_CFLAGS = -fobjc-arc -I Service -DLK_BOUND_BUNDLE_ID=\"com.yourcompany.yourapp\"
-
-include $(THEOS_MAKE_PATH)/tweak.mk
-```
-
-3. 在项目根新建 `control` 文件：
-
-```
-Package: com.yourcompany.locationkit
-Name: LocationKit
-Version: 1.0.0
-Architecture: iphoneos-arm
-Description: 系统定位服务开关（带白名单鉴权）
-Maintainer: Your Name
-Author: Your Name
-Section: Tweaks
-Depends: mobilesubstrate, firmware (>= 15.0)
-```
-
-4. 执行构建：
+用仓库自带的 `build.sh` 脚本直接编译出 dylib，白名单 bundle id 作为参数传入：
 
 ```sh
-make package
+./build.sh com.yourcompany.yourapp
 ```
 
-构建产物是一个 `.deb`，包含：
+脚本会：
+
+1. 编译 `Service/LocationKit.m` → `LocationKit.dylib`（默认 arm64e，部署目标 iOS 15.0）；
+2. 把白名单 `com.yourcompany.yourapp` 通过 `-DLK_BOUND_BUNDLE_ID` 写进 dylib；
+3. 用 `ldid` 签名；
+4. 把 `LocationKit.dylib` 和 `Service/LocationKit.plist` 输出到 `dist/` 目录。
+
+可选参数：
+
+- 架构：`./build.sh com.yourcompany.yourapp arm64`（默认 `arm64e`，iPhone 8/X 等 A11 及更早设备用 `arm64`）。
+
+产物在 `dist/` 目录：
 
 ```
-/Library/MobileSubstrate/DynamicLibraries/LocationKit.dylib
-/Library/MobileSubstrate/DynamicLibraries/LocationKit.plist
+dist/
+├── LocationKit.dylib
+└── LocationKit.plist
 ```
 
-> 说明：`LocationKit_FILTERS` 可以不用写——`Service/LocationKit.plist` 已经提供了 filter。如果你想用 Theos 自动生成 filter，也可写 `LocationKit_FILTERS = com.apple.springboard`，两者选一。
+把这两个文件放入你自己 app 的 deb 里即可（见下方目录结构）。
 
 ### 与自己的 app 合并打包（app + dylib 目录结构）
 
-把 LocationKit 集成进自己的 app 时，最终 deb 的目录结构如下：
+把上面 `dist/` 产出的 dylib 和 plist，放进你自己 app 的 deb，最终目录结构如下：
 
 ```
 你的包.deb
 ├── DEBIAN/
-│   └── control            ← Package/Name/Depends 等
+│   └── control
 ├── Applications/
 │   └── YourApp.app/       ← 你自己的 app
 │       ├── YourApp（可执行文件）
@@ -140,13 +112,9 @@ make package
             └── LocationKit.plist      ← filter
 ```
 
-客户端库 `Client/LocationKitClient.h` / `.m` 和共享头 `Service/LocationKit.h` 是**编译进你的 app** 的（app 里的代码 `#import "LocationKitClient.h"` 后调用），它们**不单独出现在 deb 的独立目录里**——它们是 app 可执行文件的一部分，编译时已经链接进去了。
-
-也就是说：
-
-- **dylib + plist** 作为独立文件放进 deb 的 `DynamicLibraries/` 目录，运行时由 substrate 加载；
-- **客户端库**编译进 app 二进制，不单独部署；
-- **共享头 `Service/LocationKit.h`** 两端都用（插件编译时、app 编译时），不部署到设备。
+- **dylib + plist** 作为独立文件放进 deb 的 `DynamicLibraries/`，运行时由 substrate 加载；
+- **客户端库**（`Client/LocationKitClient.h` / `.m`）编译进你的 app 二进制，不单独部署；
+- **共享头 `Service/LocationKit.h`** 两端编译时都用，不部署到设备。
 
 ## 客户端集成
 
@@ -181,6 +149,7 @@ BOOL on = [LocationKitClient currentState];
 | `Service/LocationKit.h` | 共享协议：消息结构、白名单宏、服务名派生 |
 | `Service/LocationKit.plist` | substrate filter，注入 `com.apple.springboard` |
 | `Client/LocationKitClient.h` / `.m` | 客户端库，供 app 集成调用 |
+| `build.sh` | 构建脚本：编译 dylib、注入白名单、签名 |
 
 ## 日志
 
