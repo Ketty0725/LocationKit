@@ -80,7 +80,7 @@ dist/
 
 ## 客户端集成
 
-把 `Client/LocationKitClient.h` / `Client/LocationKitClient.m` / `Service/LocationKit.h` 三个文件加入项目，然后：
+把 `Client/LocationKitClient.h` / `Client/LocationKitClient.m` / `Service/LocationKit.h` 三个文件放到项目同级目录下，然后：
 
 ```objc
 #import "LocationKitClient.h"
