@@ -32,29 +32,13 @@ CoreLocation 提供两个类方法：
 
 本仓库提供的是 tweak 的 dylib 源码，通常不单独作为 deb 发布，而是集成到你自己的 app 里一起分发。编译产物是 `LocationKit.dylib` 与 `LocationKit.plist`（filter），两者需一起放入 `/Library/MobileSubstrate/DynamicLibraries/`。
 
-### 方式一：Apelin（设备上直接构建，推荐）
+### 方式一：Apelin（克隆后直接构建，推荐）
 
-在越狱设备上用 Apelin 构建，通常把 dylib 作为 app 项目的第二个产品，与 app 打成同一个 deb：
+本仓库自带 `apelin/build.sh`，Apelin 读取后即可直接构建，无需手写任何构建配置：
 
-1. 用 tweak 模板创建项目（注入 `com.apple.springboard`），或在你已有的 app 项目里新增一个 dylib 产品。
-2. 把 `Tweak.m`、`LocationKit.h` 放入项目（例如 `Tweak/` 目录），`LocationKit.plist` 放项目根目录。
-3. 在 `apelin-project.json` 里加一个 dylib 产品：
-   ```json
-   {
-     "id": "tweak", "type": "dylib", "name": "LocationKit",
-     "sources": ["Tweak/*.m"], "headerSearchPaths": ["Tweak"],
-     "objcARC": true, "frameworks": ["Foundation", "CoreLocation"]
-   }
-   ```
-   app 产品的 `headerSearchPaths` 也加上 `Tweak`，并 `#import "LocationKit.h"` 使用。
-4. `package.layout` 里加：
-   ```json
-   { "path": "/Applications/YourApp.app", "product": "app" },
-   { "path": "/Library/MobileSubstrate/DynamicLibraries/LocationKit.dylib", "product": "tweak" },
-   { "path": "/Library/MobileSubstrate/DynamicLibraries/LocationKit.plist", "file": "LocationKit.plist" }
-   ```
-   `package.depends` 加 `mobilesubstrate`。
-5. 构建即得到一个同时装 app 与 LocationKit 的 deb，用户只装一次。
+1. 在 Apelin 里 **New Project** 粘贴本仓库地址 `https://github.com/Ketty0725/LocationKit`（或新建 workspace 后导入）。
+2. Apelin 会把仓库作为 workspace 导入，并自动运行 `apelin/build.sh` 完成编译与签名，全程由 agent 代劳。
+3. 构建产物里含 `LocationKit.dylib` 与 `LocationKit.plist`。集成时取这两个文件，放入你自己 app 的 deb 的 `/Library/MobileSubstrate/DynamicLibraries/` 即可。
 
 ### 方式二：Theos
 
