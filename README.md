@@ -17,6 +17,9 @@ CoreLocation 提供两个类方法：
 
 只有自带 entitlement `com.apple.locationd.authorizeapplications` 的进程调用 setter 才会生效（SpringBoard 自带该权限），因此本 dylib 必须注入 SpringBoard。getter 是公开 API，任何进程都能直接读状态。
 
+> **注意：LocationKit 必须构建成独立的 dylib 并注入 SpringBoard 才能生效。**
+> 不要只把 `LocationKit.h` 和 `LocationKit.plist` 放进自己的 app 里直接调用——普通 app 进程没有 `com.apple.locationd.authorizeapplications` entitlement，直接调用 setter 时状态不会改变（调用会返回，但开关不变）。
+
 ## 接口（Darwin 通知）
 
 | 通知名 | 方向 | 含义 |
