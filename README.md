@@ -28,36 +28,6 @@ CoreLocation 提供两个类方法：
 
 > 接口没有权限控制：`notify_post` 是全局广播，任何进程（含未越狱的 App Store app）都能触发切换。
 
-## 构建 dylib
-
-本仓库提供的是 tweak 的 dylib 源码，通常不单独作为 deb 发布，而是集成到你自己的 app 里一起分发。编译产物是 `LocationKit.dylib` 与 `LocationKit.plist`（filter），两者需一起放入 `/Library/MobileSubstrate/DynamicLibraries/`。
-
-### 方式一：Apelin（克隆后直接构建，推荐）
-
-本仓库自带 `apelin/build.sh`，Apelin 读取后即可直接构建，无需手写任何构建配置：
-
-1. 在 Apelin 里 **New Project** 粘贴本仓库地址 `https://github.com/Ketty0725/LocationKit`（或新建 workspace 后导入）。
-2. Apelin 会把仓库作为 workspace 导入，并自动运行 `apelin/build.sh` 完成编译与签名，全程由 agent 代劳。
-3. 构建产物里含 `LocationKit.dylib` 与 `LocationKit.plist`。集成时取这两个文件，放入你自己 app 的 deb 的 `/Library/MobileSubstrate/DynamicLibraries/` 即可。
-
-### 方式二：Theos
-
-```make
-TWEAK_NAME = LocationKit
-LocationKit_FILES = Tweak.m
-LocationKit_FRAMEWORKS = Foundation CoreLocation
-LocationKit_CFLAGS = -fobjc-arc
-LocationKit_FILTERS = com.apple.springboard
-ARCHS = arm64 arm64e
-IPHONEOS_DEPLOYMENT_TARGET = 15.0
-include $(THEOS)/makefiles/common.mk
-include $(THEOS_MAKE_PATH)/tweak.mk
-```
-
-- `LocationKit_FILTERS = com.apple.springboard` 让 Theos 自动生成 filter plist；也可以用本仓库提供的 `LocationKit.plist`。
-- `Tweak.m` 通过 `#import "LocationKit.h"` 引用头文件，两者放同一目录即可。
-- 编译出的 `LocationKit.dylib` 与 filter plist 一起放入你 app 的 deb 的 `/Library/MobileSubstrate/DynamicLibraries/` 即可。
-
 ## app 集成
 
 导入 `LocationKit.h`（已内置 `#include <notify.h>`）：
