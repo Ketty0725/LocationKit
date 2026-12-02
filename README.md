@@ -119,4 +119,4 @@ BOOL on = [LocationKitClient currentState];
 
 ## 许可
 
-MIT
+[MIT](LICENSE)
