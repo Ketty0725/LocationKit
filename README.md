@@ -34,30 +34,24 @@ LocationKit 通过 Mach IPC 提供身份可验证的调用：
 
 ## 白名单配置
 
-白名单 bundle id 通过编译宏 `LK_BOUND_BUNDLE_ID` 指定，默认值是 `com.yourcompany.yourapp`（见 `Service/LocationKit.h`）。构建时由 `build.sh` 脚本传入（见下方构建章节）。
+白名单 bundle id 通过编译宏 `LK_BOUND_BUNDLE_ID` 指定，默认值是 `com.yourcompany.yourapp`（见 `Service/LocationKit.h`）。编译时传入（见下方编译章节）。
 
 Mach 服务名会自动由白名单 id 派生为 `<白名单id>.locationkit`，绑定不同 app 时服务名不同，同设备装多个也不冲突。
 
-## 构建 dylib（build.sh）
+## 编译
 
-### 构建步骤
-
-用仓库自带的 `build.sh` 脚本直接编译出 dylib，白名单 bundle id 作为参数传入：
+白名单 bundle id 作为参数传入：
 
 ```sh
-./build.sh com.yourcompany.yourapp
+make BUNDLE_ID=com.yourcompany.yourapp FINALPACKAGE=1
 ```
-
-可选参数：
-
-- 架构：`./build.sh com.yourcompany.yourapp arm64`（默认 `arm64e`）。
 
 产物在 `dist/` 目录：
 
 ```
 dist/
-├── LocationKit.dylib
-└── LocationKit.plist
+├── com.yourcompany.yourapp.LocationKit.dylib
+└── com.yourcompany.yourapp.LocationKit.plist
 ```
 
 ### 与自己的 app 合并打包（app + dylib 目录结构）
@@ -74,8 +68,8 @@ dist/
 └── Library/
     └── MobileSubstrate/
         └── DynamicLibraries/
-            ├── LocationKit.dylib
-            └── LocationKit.plist
+            ├── com.yourcompany.yourapp.LocationKit.dylib
+            └── com.yourcompany.yourapp.LocationKit.plist
 ```
 
 ## 客户端集成
