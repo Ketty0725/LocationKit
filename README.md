@@ -34,9 +34,9 @@ LocationKit 通过 Mach IPC 提供身份可验证的调用：
 
 ## 白名单配置
 
-白名单 bundle id 通过编译宏 `LK_BOUND_BUNDLE_ID` 指定，默认值是 `com.yourcompany.yourapp`（见 `Service/LocationKit.h`）。编译时传入（见下方编译章节）。
+白名单 bundle id 必须显式指定：插件端编译时通过 `make BUNDLE_ID=<bundle id>`（即编译宏 `LK_BOUND_BUNDLE_ID`）传入。`Service/LocationKit.h` 在未定义该宏时会直接 `#error`，`Makefile` 未传 `BUNDLE_ID` 也会报错，不再提供默认值。它必须与宿主 App `Info.plist` 的 `CFBundleIdentifier` 完全一致。
 
-Mach 服务名会自动由白名单 id 派生为 `<白名单id>.locationkit`，绑定不同 app 时服务名不同，同设备装多个也不冲突。
+Mach 服务名会自动由白名单 id 派生为 `<白名单id>.locationkit`，绑定不同 app 时服务名不同，同设备装多个也不冲突。客户端无需传入该宏，运行时直接读取当前 App 的 `CFBundleIdentifier` 拼接 `.locationkit`。
 
 ## 编译
 
@@ -93,9 +93,67 @@ LocationKitClient *lk = [LocationKitClient new];
 
 // 同步读当前状态（公开 API，任何进程可读）
 BOOL on = [LocationKitClient currentState];
+
+// 同步版（仅后台线程）：返回是否成功，并直接拿到执行后的状态
+BOOL state = NO;
+NSError *err = nil;
+BOOL ok = [lk toggleSyncWithResultingState:&state error:&err];
 ```
 
+### 错误码与重建窗口重试
+
+- 插件回复中的 `errCode` 明确区分失败原因，客户端会转换为 `LocationKitClient` 域下的 `NSError`：
+
+| 错误码 | 含义 |
+|---|---|
+| `-1` `LKClientErrorDenied` | 鉴权拒绝（调用方 bundle id 与插件白名单不一致） |
+| `-2` `LKClientErrorReplyInvalid` | 插件回复校验失败（尺寸/命令/序号不匹配） |
+| `-3` `LKClientErrorBundleIDUnavailable` | 无法获取 App 的 `CFBundleIdentifier` |
+| `-4` `LKClientErrorApplyFailed` | 插件执行切换失败（状态未变为目标值） |
+| `-5` `LKClientErrorBadRequest` | 请求被拒绝（协议或参数错误） |
+
+- 插件因 Mach 接收致命错误重建端口并重新注册时会有短暂窗口：客户端首次 `bootstrap_look_up` 失败会等待约 150ms 重试一次，仍失败才返回错误。
+
+### 白名单 id 必须与宿主 App 的 bundle id 一致（必需）
+
+- **插件端**：`BUNDLE_ID` 必须显式传入，它是唯一配置源：
+  1. 插件只允许该 bundle id 的 App 通过鉴权；
+  2. 插件以 `<BUNDLE_ID>.locationkit` 注册 Mach 服务；
+  3. 日志 subsystem 与 `dist/` 产物文件名均来自它。
+
+  ```sh
+  make BUNDLE_ID=com.yourcompany.yourapp FINALPACKAGE=1
+  ```
+
+  未传 `BUNDLE_ID` 时 `Makefile` 直接报错；直接编译 `Service/LocationKit.h` 未定义 `LK_BOUND_BUNDLE_ID` 也会 `#error`。
+
+- **客户端**：无需传入 `-DLK_BOUND_BUNDLE_ID`。`LocationKitClient` 运行时读取 `[NSBundle mainBundle].bundleIdentifier`，拼接 `.locationkit` 作为 Mach 服务名；`LocationKitClient.m` 以 `LK_CLIENT_ONLY` 引入 `LocationKit.h`，不会触发插件的宏检查。若读取不到 App bundle id，会返回明确错误（错误码 `-3`）。
+- 若宿主 App 的其他代码需要直接 `#import "LocationKit.h"`（例如只使用 `LKRequest` / `LK_CMD_*` 定义），必须在 `#import` 前 `#define LK_CLIENT_ONLY 1`，否则会因缺少 `LK_BOUND_BUNDLE_ID` 触发 `#error`；一般业务代码只需包含 `LocationKitClient.h`。
+
+- **唯一要求**：插件的 `BUNDLE_ID` 必须等于宿主 App 的 `CFBundleIdentifier`。如果 App 的 bundle id 发生变化，需要同步用新的 `BUNDLE_ID` 重新构建插件，并更新沙盒 entitlement 中的服务名（见下一节）。
+
+- **构建期校验**：测试工程 `LocationKitTest/Makefile` 的 `before-package` 会检查 `Resources/Info.plist` 的 `CFBundleIdentifier` 与 `layout/.../` 中插件 dylib 文件名前缀一致，且 dylib 内包含 `<bundleid>.locationkit`，不一致会直接中断打包。
+
 客户端无需了解 Mach 细节，lookup、消息构造、端口权、接收缓冲、超时、错误处理均已封装。
+
+### 沙盒 App 所需 entitlement（必需）
+
+LocationKit 通过 Mach 服务通信。若宿主 app 运行在沙盒中（例如 RootHide 环境下的普通 app），必须在 app 的 entitlements 中为服务名声明 Mach 查找例外，否则 `bootstrap_look_up` 会失败，客户端报「无法连接 LocationKit 服务」：
+
+```xml
+<key>com.apple.security.exception.mach-lookup.global-name</key>
+<array>
+	<string>com.yourcompany.yourapp.locationkit</string>
+</array>
+```
+
+把服务名替换为实际的 `<App 的 CFBundleIdentifier>.locationkit`。Theos 工程在签名时注入该 entitlements：
+
+```make
+XXX_CODESIGN_FLAGS = -Sentitlements.plist
+```
+
+如果 app 还需要以系统应用权限运行，可同时加入 `platform-application` 与 `com.apple.private.security.no-container`（可参考测试工程 LocationKitTest 的 `entitlements.plist`）。
 
 ## 文件说明
 
