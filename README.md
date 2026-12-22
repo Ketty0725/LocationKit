@@ -104,7 +104,6 @@ BOOL on = [LocationKitClient currentState];
 | `Service/LocationKit.m` | 插件服务端：Mach 鉴权 + 切换定位，注入 SpringBoard |
 | `Service/LocationKit.h` | 共享协议：消息结构、白名单宏、服务名派生 |
 | `Client/LocationKitClient.h` / `.m` | 客户端库，供 app 集成调用 |
-| `build.sh` | 构建脚本：编译 dylib、注入白名单、签名，并生成 filter plist |
 
 ## 日志
 
