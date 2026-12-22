@@ -132,8 +132,6 @@ BOOL ok = [lk toggleSyncWithResultingState:&state error:&err];
 
 - **唯一要求**：插件的 `BUNDLE_ID` 必须等于宿主 App 的 `CFBundleIdentifier`。如果 App 的 bundle id 发生变化，需要同步用新的 `BUNDLE_ID` 重新构建插件，并更新沙盒 entitlement 中的服务名（见下一节）。
 
-- **构建期校验**：测试工程 `LocationKitTest/Makefile` 的 `before-package` 会检查 `Resources/Info.plist` 的 `CFBundleIdentifier` 与 `layout/.../` 中插件 dylib 文件名前缀一致，且 dylib 内包含 `<bundleid>.locationkit`，不一致会直接中断打包。
-
 客户端无需了解 Mach 细节，lookup、消息构造、端口权、接收缓冲、超时、错误处理均已封装。
 
 ### 沙盒 App 所需 entitlement（必需）
@@ -153,7 +151,7 @@ LocationKit 通过 Mach 服务通信。若宿主 app 运行在沙盒中（例如
 XXX_CODESIGN_FLAGS = -Sentitlements.plist
 ```
 
-如果 app 还需要以系统应用权限运行，可同时加入 `platform-application` 与 `com.apple.private.security.no-container`（可参考测试工程 LocationKitTest 的 `entitlements.plist`）。
+如果 app 还需要以系统应用权限运行，可同时加入 `platform-application` 与 `com.apple.private.security.no-container`。
 
 ## 文件说明
 
