@@ -34,7 +34,7 @@ LocationKit 通过 Mach IPC 提供身份可验证的调用：
 
 ## 白名单配置
 
-白名单 bundle id 必须显式指定：插件端编译时通过 `make BUNDLE_ID=<bundle id>`（即编译宏 `LK_BOUND_BUNDLE_ID`）传入。`Service/LocationKit.h` 在未定义该宏时会直接 `#error`，`Makefile` 未传 `BUNDLE_ID` 也会报错，不再提供默认值。它必须与宿主 App `Info.plist` 的 `CFBundleIdentifier` 完全一致。
+白名单 bundle id 必须显式指定：插件端编译时通过 `make BUNDLE_ID=<bundle id>`（即编译宏 `LK_BOUND_BUNDLE_ID`）传入。`Service/LocationKit.h` 在未定义该宏时会直接 `#error`，`Makefile` 未传 `BUNDLE_ID` 也会报错。它必须与宿主 App `Info.plist` 的 `CFBundleIdentifier` 完全一致。
 
 Mach 服务名会自动由白名单 id 派生为 `<白名单id>.locationkit`，绑定不同 app 时服务名不同，同设备装多个也不冲突。客户端无需传入该宏，运行时直接读取当前 App 的 `CFBundleIdentifier` 拼接 `.locationkit`。
 
